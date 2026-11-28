@@ -3039,7 +3039,7 @@
     🔓 <span id="adminBannerText">Đang đăng nhập với quyền Quản lý.</span>
   </div>
   <div id="userOfficeBanner" style="display:none;background:rgba(79,110,247,.1);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:12px;color:var(--accent);font-weight:600;">
-    👤 <span id="userOfficeBannerText">Bạn đang xem lịch của văn phòng mình — chỉ xem được tới hết hôm nay; lịch ngày mai chỉ mở từ 17:00 tối nay.</span>
+    👤 <span id="userOfficeBannerText">Bạn đang xem lịch của văn phòng mình — D+3.</span>
   </div>
 
 
@@ -3676,7 +3676,7 @@ function updateUserBadge(){
       banner.style.display='block';
       const bText=document.getElementById('adminBannerText');
       if(bText){
-        bText.textContent = 'Đang đăng nhập với quyền Super quản lý — xem được lịch đầy đủ TẤT CẢ văn phòng, không giới hạn ngày.';
+        bText.textContent = 'Đang đăng nhập với quyền Super quản lý — xem được lịch đầy đủ TẤT CẢ văn phòng.';
       }
     }
     if(officeBanner)officeBanner.style.display='none';
@@ -3724,7 +3724,7 @@ document.addEventListener('keydown',(e)=>{
 });
 
 // isDateLocked: chỉ mở tới hết HÔM NAY cho mọi vai trò (kể cả Quản lý văn phòng).
-// Lịch NGÀY MAI (D+1) chỉ mở khi giờ hiện tại từ 17:00 trở đi.
+// Lịch NGÀY MAI (D+3) chỉ mở khi giờ hiện tại từ 16:00 trở đi.
 // NGOẠI LỆ DUY NHẤT: ngày đó có dòng OFF (nghỉ phép đã duyệt) → hiện OFF, không lock.
 // Chỉ S.Quản Lý mới xem được không giới hạn (cả tuần/mọi ngày).
 // Cache tra cứu "NV nào OFF ngày nào" dạng Set để isDateLocked không phải quét lại
@@ -3744,11 +3744,11 @@ function getOffLockSet(){
 function isDateLocked(d, nvName){
   if(currentUser&&currentUser.isSuperManager)return false; // chỉ S.Quản Lý được bỏ qua khoá
   const today=new Date();today.setHours(0,0,0,0);
-  const tomorrow=addDays(today,1); // D+1
+  const tomorrow=addDays(today,3); // D+3
   const nowHour=new Date().getHours();
   const dd=new Date(d);dd.setHours(0,0,0,0);
   if(dd.getTime()<=today.getTime())return false; // hôm nay & quá khứ → không khoá
-  if(dd.getTime()===tomorrow.getTime()&&nowHour>=17)return false; // D+1 mở từ 17:00
+  if(dd.getTime()===tomorrow.getTime()&&nowHour>=16)return false; // D+1 mở từ 17:00
   // Chỉ unlock nếu NV đó có dòng OFF đúng ngày này (nghỉ phép đã được duyệt)
   if(nvName){
     const ds=fmtDate(dd);
