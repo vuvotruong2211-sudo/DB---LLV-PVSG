@@ -3723,8 +3723,7 @@ document.addEventListener('keydown',(e)=>{
   }
 });
 
-// isDateLocked: chỉ mở tới hết HÔM NAY cho mọi vai trò (kể cả Quản lý văn phòng).
-// Lịch NGÀY MAI (D+3) chỉ mở khi giờ hiện tại từ 16:00 trở đi.
+// isDateLocked: NV/Quản lý VP xem từ hôm nay tới D+2; từ 16:30 mở thêm D+3.
 // NGOẠI LỆ DUY NHẤT: ngày đó có dòng OFF (nghỉ phép đã duyệt) → hiện OFF, không lock.
 // Chỉ S.Quản Lý mới xem được không giới hạn (cả tuần/mọi ngày).
 // Cache tra cứu "NV nào OFF ngày nào" dạng Set để isDateLocked không phải quét lại
@@ -3741,14 +3740,19 @@ function getOffLockSet(){
   }
   return __offLockCache.set;
 }
+// CẤU HÌNH MỞ LỊCH: từ 16:30 mở tới D+3; trước 16:30 mở tới D+2 (cửa sổ cuốn chiếu).
+// Muốn đổi chỉ cần sửa 3 hằng số này (và sửa giống hệt bên Apps Script getSchedule).
+const LICH_MO_TOI_NGAY=3, LICH_MO_GIO=16, LICH_MO_PHUT=30;
+function lichMoToiNgay(){ // trả về Date (00:00) của ngày xa nhất đang được xem
+  const now=new Date();
+  const today=new Date(now);today.setHours(0,0,0,0);
+  const daQuaGioMo=(now.getHours()*60+now.getMinutes())>=(LICH_MO_GIO*60+LICH_MO_PHUT);
+  return addDays(today, daQuaGioMo?LICH_MO_TOI_NGAY:LICH_MO_TOI_NGAY-1);
+}
 function isDateLocked(d, nvName){
   if(currentUser&&currentUser.isSuperManager)return false; // chỉ S.Quản Lý được bỏ qua khoá
-  const today=new Date();today.setHours(0,0,0,0);
-  const tomorrow=addDays(today,3); // D+3
-  const nowHour=new Date().getHours();
   const dd=new Date(d);dd.setHours(0,0,0,0);
-  if(dd.getTime()<=today.getTime())return false; // hôm nay & quá khứ → không khoá
-  if(dd.getTime()===tomorrow.getTime()&&nowHour>=16)return false; // D+1 mở từ 17:00
+  if(dd.getTime()<=lichMoToiNgay().getTime())return false; // từ hôm nay tới ngày được mở → không khoá
   // Chỉ unlock nếu NV đó có dòng OFF đúng ngày này (nghỉ phép đã được duyệt)
   if(nvName){
     const ds=fmtDate(dd);
@@ -4789,7 +4793,7 @@ function showNvWeek(nv){
     const entries=weekRows.filter(r=>r.nv===nv&&(r.ds||fmtDate(r.date))===ds);
     const isOff=!entries.length||entries.every(e=>e.boPhan==='OFF'||e.loaiCa==='OFF');
     // Đồng bộ khoá lịch với bảng chính: NV/Quản lý không được xem trước ca thật của ngày
-    // vượt giới hạn (chỉ tới hết hôm nay; ngày mai mở từ 17:00 tối nay),
+    // vượt giới hạn (trước 16:30 tới D+2; từ 16:30 tới D+3),
     // trừ khi ngày đó là OFF (nghỉ phép đã duyệt) — isDateLocked đã tự xử lý ngoại lệ này.
     const locked=isDateLocked(d, nv);
     let content;
@@ -8357,7 +8361,7 @@ async function submitLineDTLogin(){
 // giữ nguyên line tới lúc ra ca, không bị ép đổi máy giữa chừng) + tự điền gợi ý số
 // line cho đúng NV đang chọn. NV vẫn có thể sửa tay nếu cần.
 // Gợi ý Line ĐT Bà Điểm: server tự tính (action=getLineDTGoiY) và CHỈ trả kết quả của đúng
-// ngày đang chọn. Ngày chưa công bố (ngày mai trước 17:00, các ngày sau) server từ chối,
+// ngày đang chọn. Ngày chưa công bố (D+3 trước 16:30, các ngày sau đó) server từ chối,
 // trừ S.Quản lý. Máy NV không còn nhận lịch thô của người khác.
 let __lineDTGoiYReq=0;
 async function updateLineDTRotationSuggestion(){
@@ -8384,7 +8388,7 @@ async function updateLineDTRotationSuggestion(){
 
   if(data.locked){
     box.innerHTML='<div style="background:var(--surface2);border-radius:8px;padding:8px 10px;font-size:11px;color:var(--text3);">'
-      +'🔒 Lịch ngày này chưa công bố (chỉ xem tới hết hôm nay; ngày mai mở từ 17:00 tối nay) — vui lòng tự nhập số line/bàn.'
+      +'🔒 Lịch ngày này chưa công bố (trước 16:30 xem tới D+2; từ 16:30 mở thêm D+3) — vui lòng tự nhập số line/bàn.'
       +'</div>';
     return;
   }
@@ -9327,7 +9331,7 @@ function homeCaCuaToi(ds){
 function homeShiftHtml(nhan,d,rows,khoa){
   const ngay=HOME_THU[d.getDay()]+' '+fmtDisp(d);
   let main,sub='',cls='';
-  if(khoa){main='🔒 Mở lúc 17:00';sub='Lịch ngày mai chưa công bố';cls='is-lock';}
+  if(khoa){main='🔒 Mở lúc 16:30';sub='Lịch ngày mai chưa công bố';cls='is-lock';}
   else if(!rows.length){main='Chưa có lịch';sub=allData.length?'Không có ca được xếp':'Đang tải lịch...';cls='is-empty';}
   else if(rows.every(r=>r.loaiCa==='OFF')){main='Nghỉ (OFF)';sub='Chúc bạn nghỉ ngơi vui vẻ';cls='is-off';}
   else{
@@ -9352,7 +9356,7 @@ function renderHome(){
   const homNay=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
   const mai=addDays(homNay,1);
   const rowsMai=homeCaCuaToi(fmtDate(mai));
-  const khoaMai=!currentUser.isSuperManager&&h<17&&!rowsMai.length;
+  const khoaMai=isDateLocked(mai, currentUser.nv)&&!rowsMai.length;
   const t=document.getElementById('homeShiftToday'), m=document.getElementById('homeShiftTomorrow');
   const rowsNay=homeCaCuaToi(fmtDate(homNay));
   const a=homeShiftHtml('Hôm nay',homNay,rowsNay,false), b=homeShiftHtml('Ngày mai',mai,rowsMai,khoaMai);
